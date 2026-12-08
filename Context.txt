@@ -1,0 +1,6 @@
+/* Still on the Lease v2.0.0 — CONTEXT TAB */
+const modifier = (text) => {
+  const truth = SOTL20_ensureSelected();
+  return { text: SOTL20_injectContext(text, truth) };
+};
+modifier(text);

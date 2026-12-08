@@ -1,0 +1,6 @@
+/* Still on the Lease v2.0.0 — OUTPUT TAB */
+const modifier = (text) => {
+  // Preserve all generated narrative. No output rewriting.
+  return { text };
+};
+modifier(text);

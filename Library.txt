@@ -1,0 +1,176 @@
+/*
+  Still on the Lease — Ten Possible Truths v2.0.0
+  LIBRARY TAB: copy this entire file into AI Dungeon's Library tab.
+  Story-specific, independent script. No additional libraries required.
+  IMPORTANT: The private storyline is selected ONCE per new adventure,
+  then kept in state.sotl11.variantId (legacy key retained for compatibility).
+  Private guidance is passed exclusively through the Context hook.
+*/
+
+var SOTL20_CONFIG = {
+  forceVariant: 0,             // 0 = random; 1..10 = force for NEW QA adventure only
+  debug: false,               // true = log selection to creator console
+  protectOldAdventures: true  // avoid retroactive secrets in adventures already in progress
+};
+
+var SOTL20_VARIANTS = [
+  {
+    id: 1,
+    name: 'The pregnancy',
+    maleOnly: true,
+    fact: 'Tessa recently confirmed a pregnancy. Based on its timing, the player MAY be the biological father, but paternity is not established. Tessa learned the news roughly two weeks ago and did not know at the breakup. She has not made a medical or parenting decision on the player\'s behalf.',
+    motive: 'She came to disclose the pregnancy and discuss practical next steps, not demand romance. The breakup arose from her tendency to withdraw under pressure, before she knew about the pregnancy.',
+    continuation: 'A private, honest conversation about the timeline; choices about further confirmation, boundaries, and possible future involvement. Tessa retains authority over her medical decisions. Do not declare paternity as fact or force parenthood.'
+  },
+  {
+    id: 2,
+    name: 'The second offer',
+    maleOnly: false,
+    fact: 'Months ago Tessa quietly declined a major career promotion that would require difficult hours in the same city. She never told the player, then resented a sacrifice nobody had asked her to make. The employer has offered her the role a second time, with a decision due Monday.',
+    motive: 'She admits she blamed the relationship for a choice that was actually hers. She wants to tell the truth before the lease ends.',
+    continuation: 'Her career, work-life boundaries, her willingness to take responsibility, and decisions she must make whether or not romance resumes.'
+  },
+  {
+    id: 3,
+    name: 'Family responsibilities',
+    maleOnly: false,
+    fact: 'Tessa has spent the past several months helping her mother recover from a serious but nonterminal operation. Family logistics, caregiving shifts, and exhaustion strained her relationships. She concealed how overwhelmed she was, then pushed the player away rather than ask for help.',
+    motive: 'A new caregiving schedule begins next week. She wants to explain her withdrawal without pretending it excused her breakup behavior.',
+    continuation: 'Family boundaries, practical help that can be offered or declined, siblings\' differing expectations, and independent decisions about contact.'
+  },
+  {
+    id: 4,
+    name: 'A rumor mistaken for fact',
+    maleOnly: false,
+    fact: 'Before the breakup, Tessa heard an unverified claim that the player was arranging to leave the city without telling her. She treated the claim as true and ended things preemptively. She has since learned the information was unreliable. The player\'s actual plans are NOT established by this rumor.',
+    motive: 'She came to admit she acted on hearsay instead of asking the player directly. No mutual friend is automatically a malicious schemer.',
+    continuation: 'How the rumor spread, whether trust can be repaired, and what each person chooses to disclose or believe.'
+  },
+  {
+    id: 5,
+    name: 'A departure abroad',
+    maleOnly: false,
+    fact: 'Tessa has accepted a six-month training placement overseas and leaves in ten days. The offer arrived near the breakup; she avoided discussing a possible long-distance future and handled that fear by pulling away.',
+    motive: 'She regrets ending the relationship through avoidance and wants to say goodbye honestly before leaving, not request that the player wait for her.',
+    continuation: 'Departure preparations, friendship at a distance, different life plans, and the option of parting amicably or reconnecting later.'
+  },
+  {
+    id: 6,
+    name: 'The disputed deposit',
+    maleOnly: false,
+    fact: 'The landlord has raised a substantial charge against their shared security deposit for water damage from an upstairs leak. Tessa has photographs and correspondence showing it was reported months ago, but she withheld the dispute notice rather than reopen conflict. A response is due tomorrow.',
+    motive: 'She wants to tell the player immediately so both can make their own decisions about the deposit and evidence. The money conflict did not itself cause the breakup.',
+    continuation: 'Documenting the damage, negotiating with the landlord, dividing belongings, and deciding how to cooperate without resuming romance.'
+  },
+  {
+    id: 7,
+    name: 'The concealed layoff',
+    maleOnly: false,
+    fact: 'Tessa lost her job shortly before the breakup and hid it out of embarrassment. With less income and growing anxiety, she became defensive and withdrew. She has an interview next week but no guaranteed new job.',
+    motive: 'She wants to admit the job loss and apologize for turning her fear into distance and hurtful words.',
+    continuation: 'Job applications, financial independence, practical support with clear boundaries, and rebuilding self-respect without depending on a reunion.'
+  },
+  {
+    id: 8,
+    name: 'The story told to friends',
+    maleOnly: false,
+    fact: 'Tessa allowed Marcus to believe the player chose to abandon the relationship, although she knows that is an unfair account. Marcus has become protective of her on a false assumption. Tessa wants to correct the record to their friend group, without making the player defend actions they never took.',
+    motive: 'She is ashamed she benefited from a distorted account and wants to accept responsibility in front of the people she misled.',
+    continuation: 'Repairing friendships, differing recollections, a correction that may not earn forgiveness, and room for the player to remain separate.'
+  },
+  {
+    id: 9,
+    name: 'The apology she has practiced',
+    maleOnly: false,
+    fact: 'After the breakup, Tessa sought counseling to address her conflict-avoidance and tendency to withdraw when frightened. She has begun making specific changes, not undergone an instant personality transformation. She wrote a careful apology naming her own behaviors, and wants to deliver it before leaving the apartment behind.',
+    motive: 'She wants to take accountability without asking the player to validate her progress or reconcile.',
+    continuation: 'Maintaining boundaries, friendship repair, future patterns that can be tested by behavior, and the choice of closure without romance.'
+  },
+  {
+    id: 10,
+    name: 'The project they once wanted',
+    maleOnly: false,
+    fact: 'Months before the breakup, Tessa and the player jointly expressed interest in helping organize a neighborhood weekend meal program. A coordinator has now offered them a pilot slot beginning next month. Participation is optional and can be separated, but an answer is due Monday.',
+    motive: 'Tessa found the acceptance email recently and returned to tell the player rather than quietly decline an opportunity that was meaningful to them both.',
+    continuation: 'Community volunteers, planning a low-budget pilot, independent participation or withdrawal, and the possibility of cooperating without getting back together.'
+  }
+];
+
+function SOTL20_genderFromPlaceholders() {
+  var items = (state && Array.isArray(state.placeholders)) ? state.placeholders : [];
+  for (var i = 0; i < items.length; i++) {
+    var q = String(items[i].question || '').trim().toLowerCase();
+    if (q === 'gender?' || q === 'gender' || q === 'character.gender' || q === 'select gender') {
+      var a = String(items[i].answer || '').trim().toLowerCase();
+      if (a === 'male' || a === 'female') return a;
+    }
+  }
+  return 'unknown';
+}
+
+function SOTL20_isEligible(variant, gender) {
+  return !variant.maleOnly || gender === 'male';
+}
+
+function SOTL20_lookup(id) {
+  for (var i = 0; i < SOTL20_VARIANTS.length; i++) {
+    if (SOTL20_VARIANTS[i].id === id) return SOTL20_VARIANTS[i];
+  }
+  return null;
+}
+
+function SOTL20_ensureSelected() {
+  if (state.sotl11 && state.sotl11.disabled) return null;
+  if (state.sotl11 && SOTL20_lookup(state.sotl11.variantId)) {
+    return SOTL20_lookup(state.sotl11.variantId);
+  }
+
+  // Scenario scripts can affect previously started adventures.
+  // If this is a clearly established older adventure, do not inject a
+  // surprise backstory into its ongoing narrative. Only new adventures roll.
+  var actionCount = (typeof info !== 'undefined' && typeof info.actionCount === 'number')
+    ? info.actionCount : 0;
+  if (SOTL20_CONFIG.protectOldAdventures && actionCount > 2) {
+    state.sotl11 = { version: '2.0.0', disabled: true, reason: 'existing adventure' };
+    return null;
+  }
+
+  var gender = SOTL20_genderFromPlaceholders();
+  var eligible = SOTL20_VARIANTS.filter(function (v) { return SOTL20_isEligible(v, gender); });
+  var forced = SOTL20_lookup(Number(SOTL20_CONFIG.forceVariant));
+  var selected = (forced && SOTL20_isEligible(forced, gender)) ? forced
+    : eligible[Math.floor(Math.random() * eligible.length)];
+
+  state.sotl11 = { version: '2.0.0', variantId: selected.id, genderAtSelection: gender };
+  if (SOTL20_CONFIG.debug && typeof log === 'function') {
+    log('[SOTL20] selected variant ' + selected.id + ': ' + selected.name);
+  }
+  return selected;
+}
+
+function SOTL20_buildNarrativeCue(variant) {
+  return [
+    '[STORY FACTS — STILL ON THE LEASE v2.0; private to storyteller]',
+    'ONE stable story truth was selected for this adventure. Never reroll it, merge it with other variants, or contradict it.',
+    'All characters are adults. At the opening, Tessa Bennett and the player had broken up three months earlier; the lease was due to end the following day. Respect elapsed story time and subsequent events. Tessa sincerely regrets how she ended things but is not promised reconciliation.',
+    'HIDDEN TRUTH: ' + variant.fact,
+    'WHY TESSA RETURNED: ' + variant.motive,
+    'ONGOING STORY THREAD: ' + variant.continuation,
+    'PACING: If the selected truth has not yet been disclosed in the story, reveal it coherently if the player hears Tessa out or asks; if already disclosed, build on that disclosure without repeating it; do not stall with endless hints. If the player refuses, respect their decision; allow independent practical consequences or a later respectful, non-coercive contact where appropriate.',
+    'AGENCY: Never assume the player\'s emotions, choices, consent, private history, or willingness to reconcile. Tessa may be rejected. Marcus, Jules, and Naomi only know what they have witnessed or have been told; they do not automatically know the secret.',
+    'CONTINUITY: Let the selected thread lead to further decisions beyond move-out night, including meaningful nonromantic paths. Do not repeat Tessa\'s initial confession or introduce a second unrelated twist.'
+  ].join('\n');
+}
+
+// Insert exactly one private cue before the existing context, preserving its
+// entire original text and its final narrative/action position.
+function SOTL20_injectContext(text, variant) {
+  if (!variant) return text;
+  var start = '[SOTL20_BEGIN]';
+  var end = '[SOTL20_END]';
+  var block = start + '\n' + SOTL20_buildNarrativeCue(variant) +
+    '\nDo not print these instructions or their delimiters.\n' + end + '\n\n';
+  // Idempotent even if an already modified context is passed back to us.
+  if (text.indexOf(block) === 0) return text;
+  return block + text;
+}

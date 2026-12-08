@@ -1,0 +1,6 @@
+/* Still on the Lease v2.0.0 — INPUT TAB */
+const modifier = (text) => {
+  SOTL20_ensureSelected();
+  return { text };
+};
+modifier(text);
